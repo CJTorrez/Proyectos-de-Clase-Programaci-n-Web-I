@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Archive, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { inventoryKey, type Product } from './inventory'
+
+type Overlay =
+  | { kind: 'product'; product?: Product }
+  | { kind: 'delete'; product: Product }
+
+const primary = 'inline-flex items-center justify-center gap-2 rounded-lg bg-teal-800 px-4 py-2.5 font-semibold text-white hover:bg-teal-900'
+const secondary = 'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium hover:bg-slate-100'
+const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900'
+const currency = new Intl.NumberFormat('es-HN', { style: 'currency', currency: 'HNL' })
+
+function loadInventory(): { products: Product[]; error: string } {
+  try {
+    const products: unknown = JSON.parse(localStorage.getItem(inventoryKey) ?? '[]')
+    if (!Array.isArray(products)) throw new Error()
+    return { products, error: '' }
+  } catch {
+    return { products: [], error: 'No se pudo leer el inventario guardado en este navegador.' }
+  }
+}
+
+function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  return (
+    <dialog ref={dialog} onCancel={close} aria-labelledby="dialog-title" className="m-auto max-h-[90dvh] w-[min(36rem,calc(100%-2rem))] overflow-auto rounded-2xl bg-white p-6 shadow-xl">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <h2 id="dialog-title" className="text-xl font-bold">{title}</h2>
+        <button className={secondary} onClick={close} aria-label="Cerrar"><X size={18} /></button>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+
+export default function App() {
+  const [initial] = useState(loadInventory)
+  const [products, setProducts] = useState(initial.products)
+  const [overlay, setOverlay] = useState<Overlay | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const categories = [...new Set(products.map(product => product.category))].sort((a, b) => a.localeCompare(b, 'es'))
+
+  function open(next: Overlay) {
+    setError('')
+    setOverlay(next)
+  }
+
+  function save(next: Product[], message: string) {
+    try {
+      localStorage.setItem(inventoryKey, JSON.stringify(next))
+    } catch {
+      setError('No se pudo guardar el cambio. Comprueba el almacenamiento del navegador.')
+      return
+    }
+    setProducts(next)
+    setNotice(message)
+    setOverlay(null)
+  }
+
+  function submitProduct(event: FormEvent<HTMLFormElement>, existing?: Product) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const name = String(data.get('name')).trim()
+    const rawCategory = String(data.get('category')).trim()
+    const category = categories.find(value => value.toLocaleLowerCase('es') === rawCategory.toLocaleLowerCase('es')) ?? rawCategory
+    const minimum = Number(data.get('minimum'))
+    const price = Number(data.get('price'))
+    const stock = existing?.stock ?? Number(data.get('stock'))
+    if (!name || !category || !Number.isSafeInteger(stock) || stock < 0 || !Number.isSafeInteger(minimum) || minimum < 0 || !Number.isFinite(price) || price < 0) {
+      setError('Revisa el nombre, la categoría y los valores numéricos.')
+      return
+    }
+    const product: Product = {
+      id: existing?.id ?? crypto.randomUUID(), name, category, minimum, price, stock,
+      description: String(data.get('description')).trim(),
+    }
+    save(existing ? products.map(item => item.id === product.id ? product : item) : [...products, product],
+      existing ? 'Producto actualizado.' : 'Producto agregado.')
+  }
+
+  const editing = overlay?.kind === 'product' ? overlay.product : undefined
+  const actions = (label: string, icon: ReactNode, next: Overlay) => (
+    <button className={secondary} type="button" aria-label={label} title={label} onClick={() => open(next)}>{icon}</button>
+  )
+  const formError = error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>
+  const formActions = (label: string) => (
+    <div className="mt-2 flex flex-wrap justify-end gap-2">
+      <button className={secondary} type="button" onClick={() => setOverlay(null)}>Cancelar</button>
+      <button className={primary} type="submit">{label}</button>
+    </div>
+  )
+
+  return (
+    <>
+      <header className="bg-[#113536] text-white">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 py-5 sm:px-8">
+          <span className="rounded-xl bg-white/10 p-2.5"><Archive aria-hidden="true" size={22} /></span>
+          <span className="font-semibold tracking-wide">Control de inventario</span>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Productos</h1>
+            <p className="mt-2 text-slate-600">Administra tus existencias y registra entradas y salidas.</p>
+          </div>
+          <button className={primary} onClick={() => open({ kind: 'product' })}><Plus size={19} /> Nuevo producto</button>
+        </div>
+
+        {initial.error && <p role="alert" className="mb-4 rounded-lg bg-amber-100 p-3 text-amber-900">{initial.error}</p>}
+        <p role="status" className="sr-only">{notice}</p>
+        <div className="mb-7 grid gap-3 sm:grid-cols-2 sm:gap-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+            <Package className="mb-2 text-teal-800" aria-hidden="true" size={21} />
+            <p className="text-sm font-medium text-slate-600">Productos registrados</p>
+            <p className="mt-1 text-2xl font-bold">{products.length}</p>
+          </div>
+        </div>
+
+        <section aria-label="Lista de inventario" className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          {products.length === 0 ? (
+            <div className="px-5 py-16 text-center text-slate-600">
+              <Package className="mx-auto mb-3 text-teal-800" aria-hidden="true" size={28} />
+              <p className="font-semibold text-slate-800">Aún no hay productos</p>
+              <p className="mt-1">Agrega un producto para comenzar a registrar existencias.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto" role="region" aria-label="Tabla de productos" tabIndex={0}>
+              <table className="w-full min-w-[860px] text-left text-sm">
+                <thead className="bg-slate-50 text-slate-700">
+                  <tr>{['Producto', 'Categoría', 'Stock actual', 'Stock mínimo', 'Precio unitario', 'Acciones'].map(label => (
+                    <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
+                  ))}</tr>
+                </thead>
+                <tbody>
+                  {products.map(product => (
+                    <tr key={product.id} className="border-t border-slate-100">
+                      <th scope="row" className="min-w-36 max-w-56 px-4 py-4 align-top font-semibold break-words">
+                        {product.name}
+                        {product.description && <p className="mt-1 font-normal text-slate-600">{product.description}</p>}
+                      </th>
+                      <td className="max-w-40 wrap-break-word px-4 py-4 align-top">{product.category}</td>
+                      <td className="px-4 py-4 align-top">
+                        <span className="block font-semibold tabular-nums">{product.stock}</span>
+                      </td>
+                      <td className="px-4 py-4 align-top tabular-nums">{product.minimum}</td>
+                      <td className="whitespace-nowrap px-4 py-4 align-top tabular-nums">{currency.format(product.price)}</td>
+                      <td className="px-4 py-4 align-top">
+                        <div className="flex gap-1.5">
+                          {actions('Editar ' + product.name, <Pencil size={16} />, { kind: 'product', product })}
+                          {actions('Eliminar ' + product.name, <Trash2 size={16} />, { kind: 'delete', product })}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </main>
+
+      {overlay?.kind === 'product' && (
+        <Modal title={editing ? 'Editar producto' : 'Nuevo producto'} close={() => setOverlay(null)}>
+          <form className="grid gap-4" onSubmit={event => submitProduct(event, editing)}>
+            <label className="grid gap-1">Nombre del producto<input className={field} name="name" defaultValue={editing?.name} maxLength={100} required /></label>
+            <label className="grid gap-1">Categoría<input className={field} name="category" defaultValue={editing?.category} list="categories" maxLength={60} required /></label>
+            <datalist id="categories">{categories.map(value => <option key={value} value={value} />)}</datalist>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {!editing && <label className="grid gap-1">Stock inicial<input className={field} type="number" name="stock" min="0" step="1" defaultValue="0" required /></label>}
+              <label className="grid gap-1">Stock mínimo<input className={field} type="number" name="minimum" min="0" step="1" defaultValue={editing?.minimum ?? 0} required /></label>
+              <label className="grid gap-1">Precio unitario (L)<input className={field} type="number" name="price" min="0" step="0.01" defaultValue={editing?.price} required /></label>
+            </div>
+            <label className="grid gap-1">Descripción<textarea className={field} name="description" defaultValue={editing?.description} rows={3} maxLength={500} /></label>
+            {formError}
+            {formActions('Guardar producto')}
+          </form>
+        </Modal>
+      )}
+
+      {overlay?.kind === 'delete' && (
+        <Modal title="Eliminar producto" close={() => setOverlay(null)}>
+          <form className="grid gap-4" onSubmit={event => {
+            event.preventDefault()
+            save(products.filter(product => product.id !== overlay.product.id), 'Producto eliminado.')
+          }}>
+            <p>¿Eliminar <strong>{overlay.product.name}</strong> ?</p>
+            {formError}
+            {formActions('Eliminar producto')}
+          </form>
+        </Modal>
+      )}
+    </>
+  )
+}
