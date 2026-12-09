@@ -18,6 +18,10 @@ export type Product = {
 
 export const inventoryKey = 'programacion-web-inventory-v1'
 
+export function isLowStock(product: Product) {
+  return product.stock <= product.minimum
+}
+
 export function applyMovement(product: Product, movement: Movement): Product {
   if (!Number.isSafeInteger(movement.quantity) || movement.quantity <= 0) {
     throw new Error('Introduce una cantidad entera mayor que cero.')

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Archive, ArrowDownUp, History, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { applyMovement, inventoryKey, type Product } from './inventory'
+import { Archive, ArrowDownUp, History, Package, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
+import { applyMovement, inventoryKey, isLowStock, type Product } from './inventory'
 
 type Overlay =
   | { kind: 'product'; product?: Product }
@@ -129,11 +129,16 @@ export default function App() {
 
         {initial.error && <p role="alert" className="mb-4 rounded-lg bg-amber-100 p-3 text-amber-900">{initial.error}</p>}
         <p role="status" className="sr-only">{notice}</p>
-        <div className="mb-7 grid gap-3 sm:grid-cols-2 sm:gap-4">
+        <div className="mb-7 grid grid-cols-2 gap-3 sm:gap-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
             <Package className="mb-2 text-teal-800" aria-hidden="true" size={21} />
             <p className="text-sm font-medium text-slate-600">Productos registrados</p>
             <p className="mt-1 text-2xl font-bold">{products.length}</p>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+            <TriangleAlert className="mb-2 text-amber-800" aria-hidden="true" size={21} />
+            <p className="text-sm font-medium text-amber-900">Con stock bajo</p>
+            <p className="mt-1 text-2xl font-bold text-amber-950">{products.filter(isLowStock).length}</p>
           </div>
         </div>
 
@@ -154,7 +159,7 @@ export default function App() {
                 </thead>
                 <tbody>
                   {products.map(product => (
-                    <tr key={product.id} className="border-t border-slate-100">
+                    <tr key={product.id} className={isLowStock(product) ? 'border-t border-amber-100 bg-amber-50/70' : 'border-t border-slate-100'}>
                       <th scope="row" className="min-w-36 max-w-56 px-4 py-4 align-top font-semibold break-words">
                         {product.name}
                         {product.description && <p className="mt-1 font-normal text-slate-600">{product.description}</p>}
@@ -162,6 +167,7 @@ export default function App() {
                       <td className="max-w-40 wrap-break-word px-4 py-4 align-top">{product.category}</td>
                       <td className="px-4 py-4 align-top">
                         <span className="block font-semibold tabular-nums">{product.stock}</span>
+                        {isLowStock(product) && <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-950">Stock bajo</span>}
                       </td>
                       <td className="px-4 py-4 align-top tabular-nums">{product.minimum}</td>
                       <td className="whitespace-nowrap px-4 py-4 align-top tabular-nums">{currency.format(product.price)}</td>

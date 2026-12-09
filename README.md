@@ -33,6 +33,13 @@ Como persona encargada del inventario, quiero registrar entradas y salidas y con
 - Si una salida supera las existencias, se muestra un error y se conservan el stock y el historial anteriores.
 - Cada movimiento válido actualiza la fecha del último movimiento y queda en el historial del producto con su tipo, cantidad y fecha.
 
+### HU-03 · Identificar productos con stock bajo
+
+Como persona encargada del inventario, quiero distinguir los productos que alcanzan su stock mínimo para saber cuáles requieren reposición.
+
+- Un producto con stock actual menor o igual al mínimo se resalta y lleva la etiqueta **Stock bajo**.
+- Si el stock vuelve a superar el mínimo, el aviso desaparece.
+
 ## 3. Saberes previos
 
 React permite organizar la interfaz en componentes y actualizarla a partir del estado. TypeScript define los tipos de los productos y movimientos. Tailwind CSS aplica los estilos de la interfaz. LocalStorage conserva los datos entre recargas.
@@ -43,3 +50,4 @@ React permite organizar la interfaz en componentes y actualizarla a partir del e
 | --- | --- | --- |
 | HU-01 | Crea un producto, cambia su descripción, recarga y elimínalo. | La edición persiste tras recargar. Al confirmar la eliminación, el registro desaparece. |
 | HU-02 | Registra una salida de 3 en un producto con 8 unidades. Intenta después retirar 6. | El primer movimiento deja 5 unidades y registra tipo, cantidad y fecha. El segundo se rechaza. |
+| HU-03 | Usa un producto con mínimo de 5 y stock de 5. Registra una entrada de 1. | La alerta aparece al inicio y desaparece al llegar a 6. |
