@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Archive, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { inventoryKey, type Product } from './inventory'
+import { Archive, ArrowDownUp, History, Package, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { applyMovement, inventoryKey, type Product } from './inventory'
 
 type Overlay =
   | { kind: 'product'; product?: Product }
-  | { kind: 'delete'; product: Product }
+  | { kind: 'movement' | 'history' | 'delete'; product: Product }
 
 const primary = 'inline-flex items-center justify-center gap-2 rounded-lg bg-teal-800 px-4 py-2.5 font-semibold text-white hover:bg-teal-900'
 const secondary = 'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium hover:bg-slate-100'
 const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900'
+const formatDate = (value?: string) => value ? new Date(value).toLocaleString('es-HN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Sin movimientos'
 const currency = new Intl.NumberFormat('es-HN', { style: 'currency', currency: 'HNL' })
 
 function loadInventory(): { products: Product[]; error: string } {
@@ -77,10 +78,24 @@ export default function App() {
     }
     const product: Product = {
       id: existing?.id ?? crypto.randomUUID(), name, category, minimum, price, stock,
-      description: String(data.get('description')).trim(),
+      description: String(data.get('description')).trim(), movements: existing?.movements ?? [],
     }
     save(existing ? products.map(item => item.id === product.id ? product : item) : [...products, product],
       existing ? 'Producto actualizado.' : 'Producto agregado.')
+  }
+
+  function submitMovement(event: FormEvent<HTMLFormElement>, product: Product) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const type = data.get('type') === 'salida' ? 'salida' : 'entrada'
+    try {
+      const updated = applyMovement(product, {
+        id: crypto.randomUUID(), type, quantity: Number(data.get('quantity')), date: new Date().toISOString(),
+      })
+      save(products.map(item => item.id === product.id ? updated : item), 'Movimiento registrado.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo registrar el movimiento.')
+    }
   }
 
   const editing = overlay?.kind === 'product' ? overlay.product : undefined
@@ -133,7 +148,7 @@ export default function App() {
             <div className="overflow-x-auto" role="region" aria-label="Tabla de productos" tabIndex={0}>
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="bg-slate-50 text-slate-700">
-                  <tr>{['Producto', 'Categoría', 'Stock actual', 'Stock mínimo', 'Precio unitario', 'Acciones'].map(label => (
+                  <tr>{['Producto', 'Categoría', 'Stock actual', 'Stock mínimo', 'Precio unitario', 'Último movimiento', 'Acciones'].map(label => (
                     <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
                   ))}</tr>
                 </thead>
@@ -150,8 +165,11 @@ export default function App() {
                       </td>
                       <td className="px-4 py-4 align-top tabular-nums">{product.minimum}</td>
                       <td className="whitespace-nowrap px-4 py-4 align-top tabular-nums">{currency.format(product.price)}</td>
+                      <td className="px-4 py-4 align-top">{formatDate(product.movements[0]?.date)}</td>
                       <td className="px-4 py-4 align-top">
                         <div className="flex gap-1.5">
+                          {actions('Registrar movimiento de ' + product.name, <ArrowDownUp size={16} />, { kind: 'movement', product })}
+                          {actions('Ver historial de ' + product.name, <History size={16} />, { kind: 'history', product })}
                           {actions('Editar ' + product.name, <Pencil size={16} />, { kind: 'product', product })}
                           {actions('Eliminar ' + product.name, <Trash2 size={16} />, { kind: 'delete', product })}
                         </div>
@@ -183,13 +201,41 @@ export default function App() {
         </Modal>
       )}
 
+      {overlay?.kind === 'movement' && (
+        <Modal title="Registrar movimiento" close={() => setOverlay(null)}>
+          <p className="mb-4"><strong>{overlay.product.name}</strong> · {overlay.product.stock} unidades disponibles</p>
+          <form className="grid gap-4" onSubmit={event => submitMovement(event, overlay.product)}>
+            <label className="grid gap-1">Tipo<select className={field} name="type"><option value="entrada">Entrada</option><option value="salida">Salida</option></select></label>
+            <label className="grid gap-1">Cantidad<input className={field} name="quantity" type="number" min="1" step="1" required /></label>
+            {formError}
+            {formActions('Registrar')}
+          </form>
+        </Modal>
+      )}
+
+      {overlay?.kind === 'history' && (
+        <Modal title="Historial de movimientos" close={() => setOverlay(null)}>
+          <p className="mb-4 font-semibold">{overlay.product.name}</p>
+          {overlay.product.movements.length === 0 ? <p>Este producto todavía no tiene movimientos.</p> : (
+            <ul className="divide-y divide-slate-200">
+              {overlay.product.movements.map(movement => (
+                <li key={movement.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <span className="font-semibold capitalize">{movement.type} · {movement.quantity} unidades</span>
+                  <time className="text-sm text-slate-600" dateTime={movement.date}>{formatDate(movement.date)}</time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
+      )}
+
       {overlay?.kind === 'delete' && (
         <Modal title="Eliminar producto" close={() => setOverlay(null)}>
           <form className="grid gap-4" onSubmit={event => {
             event.preventDefault()
             save(products.filter(product => product.id !== overlay.product.id), 'Producto eliminado.')
           }}>
-            <p>¿Eliminar <strong>{overlay.product.name}</strong> ?</p>
+            <p>¿Eliminar <strong>{overlay.product.name}</strong> y su historial de movimientos?</p>
             {formError}
             {formActions('Eliminar producto')}
           </form>

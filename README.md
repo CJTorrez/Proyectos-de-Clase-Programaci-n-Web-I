@@ -22,15 +22,24 @@ Abre la dirección que muestra Vite. Ejecuta `npm run build` para comprobar Type
 Como persona encargada del inventario, quiero crear, consultar, editar y eliminar productos para mantener actualizado el catálogo.
 
 - El alta registra nombre, categoría, stock inicial, stock mínimo, precio unitario y descripción.
-- El listado muestra esos datos con el stock actual.
+- El listado muestra esos datos, con el stock actual y la fecha del último movimiento.
 - Se puede editar la información del producto y confirmar su eliminación. Los cambios se conservan al recargar.
+
+### HU-02 · Registrar movimientos y consultar su historial
+
+Como persona encargada del inventario, quiero registrar entradas y salidas y consultar el historial de cada producto para saber cuándo y cuánto cambió su stock.
+
+- Las entradas suman unidades y las salidas restan. Solo se aceptan cantidades enteras positivas.
+- Si una salida supera las existencias, se muestra un error y se conservan el stock y el historial anteriores.
+- Cada movimiento válido actualiza la fecha del último movimiento y queda en el historial del producto con su tipo, cantidad y fecha.
 
 ## 3. Saberes previos
 
-React permite organizar la interfaz en componentes y actualizarla a partir del estado. TypeScript define los tipos de los productos. Tailwind CSS aplica los estilos de la interfaz. LocalStorage conserva los datos entre recargas.
+React permite organizar la interfaz en componentes y actualizarla a partir del estado. TypeScript define los tipos de los productos y movimientos. Tailwind CSS aplica los estilos de la interfaz. LocalStorage conserva los datos entre recargas.
 
 ## 4. Análisis y verificación
 
 | Historia | Caso de prueba | Resultado esperado |
 | --- | --- | --- |
 | HU-01 | Crea un producto, cambia su descripción, recarga y elimínalo. | La edición persiste tras recargar. Al confirmar la eliminación, el registro desaparece. |
+| HU-02 | Registra una salida de 3 en un producto con 8 unidades. Intenta después retirar 6. | El primer movimiento deja 5 unidades y registra tipo, cantidad y fecha. El segundo se rechaza. |
