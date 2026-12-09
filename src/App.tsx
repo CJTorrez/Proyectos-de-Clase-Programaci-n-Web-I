@@ -41,10 +41,13 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 export default function App() {
   const [initial] = useState(loadInventory)
   const [products, setProducts] = useState(initial.products)
+  const [category, setCategory] = useState('')
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const categories = [...new Set(products.map(product => product.category))].sort((a, b) => a.localeCompare(b, 'es'))
+  const activeCategory = categories.includes(category) ? category : ''
+  const visible = products.filter(product => !activeCategory || product.category === activeCategory)
 
   function open(next: Overlay) {
     setError('')
@@ -59,6 +62,7 @@ export default function App() {
       return
     }
     setProducts(next)
+    if (!next.some(product => product.category === category)) setCategory('')
     setNotice(message)
     setOverlay(null)
   }
@@ -143,7 +147,17 @@ export default function App() {
         </div>
 
         <section aria-label="Lista de inventario" className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          {products.length === 0 ? (
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
+            <p className="py-2 text-sm text-slate-600">{visible.length} de {products.length} productos</p>
+            <label className="grid gap-1 text-sm font-medium">
+              Categoría
+              <select aria-label="Categoría" className={field} value={activeCategory} onChange={event => setCategory(event.target.value)}>
+                <option value="">Todas las categorías</option>
+                {categories.map(value => <option key={value}>{value}</option>)}
+              </select>
+            </label>
+          </div>
+          {visible.length === 0 ? (
             <div className="px-5 py-16 text-center text-slate-600">
               <Package className="mx-auto mb-3 text-teal-800" aria-hidden="true" size={28} />
               <p className="font-semibold text-slate-800">Aún no hay productos</p>
@@ -158,7 +172,7 @@ export default function App() {
                   ))}</tr>
                 </thead>
                 <tbody>
-                  {products.map(product => (
+                  {visible.map(product => (
                     <tr key={product.id} className={isLowStock(product) ? 'border-t border-amber-100 bg-amber-50/70' : 'border-t border-slate-100'}>
                       <th scope="row" className="min-w-36 max-w-56 px-4 py-4 align-top font-semibold break-words">
                         {product.name}
