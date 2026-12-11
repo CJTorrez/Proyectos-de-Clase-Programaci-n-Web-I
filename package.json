@@ -1,0 +1,33 @@
+{
+  "name": "control-de-inventario",
+  "version": "1.0.0",
+  "description": "Control de inventario para Programación Web I",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CJTorrez/Proyectos-de-Clase-Programaci-n-Web-I.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/CJTorrez/Proyectos-de-Clase-Programaci-n-Web-I/issues"
+  },
+  "homepage": "https://github.com/CJTorrez/Proyectos-de-Clase-Programaci-n-Web-I#readme",
+  "private": true,
+  "dependencies": {
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
